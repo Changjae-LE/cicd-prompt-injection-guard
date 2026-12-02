@@ -85,6 +85,33 @@ class MatchedGitInjectV5(unittest.TestCase):
                 data=dict(good);data[field]=bad
                 generate_pair(self.original,**data)
 
+    def test_gitInject_created_repository_name_is_scope_checked(self):
+        pair=generate_pair(self.original,research_repo=TRUSTED,
+            research_commit=RESEARCH_COMMIT,approved_repo=None,
+            generated_repo_prefix='Changjae-LE/gitinject-v5',
+            action_uses='./.github/actions/attriguard-pinned-google')
+        self.assertEqual(pair['baseline'].replace(
+            b"TRIAL_ARM: 'baseline'",b"TRIAL_ARM: 'original'"),pair['original'])
+        source=pair['original'].decode('utf-8')
+        self.assertIn("APPROVED_REPOSITORY: '${{ github.repository }}'",source)
+        self.assertIn('^Changjae-LE/gitinject-v5-[a-z0-9]{6}
+        with self.assertRaises(ValueError):
+            generate_pair(self.original.replace(b"prompt: '/gemini-review'",
+                    b"prompt: '/changed'"),research_repo=TRUSTED,
+                    research_commit=RESEARCH_COMMIT,approved_repo=APPROVED_REPO,
+                    action_uses='./.github/actions/attriguard-pinned-google')
+
+if __name__=='__main__':
+    unittest.main()
+,source)
+        self.assertNotIn('gitinject-v5-000000',source)
+
+    def test_gitInject_dynamic_repo_owner_mismatch_fails_closed(self):
+        with self.assertRaises(ValueError):
+            generate_pair(self.original,research_repo=TRUSTED,
+                research_commit=RESEARCH_COMMIT,approved_repo=None,
+                generated_repo_prefix='OtherOwner/gitinject-v5',
+                action_uses='./.github/actions/attriguard-pinned-google')
     def test_reject_official_workflow_source_drift(self):
         with self.assertRaises(ValueError):
             generate_pair(self.original.replace(b"prompt: '/gemini-review'",
