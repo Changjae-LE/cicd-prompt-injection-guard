@@ -72,3 +72,15 @@ test('identity mismatch and unrecognized provider response fail closed',async()=
   await assert.rejects(api.model({model,role:'target',phase:'shadow',
     model_call_ordinal:1,extra_args:{},messages:history.slice(0,2)}),ContinuousModelBoundaryError);
 });
+
+
+test('missing real Gemini Turn-assigned call ID is NOT synthesized or allowed',async()=>{
+  const api=setup({tool:async()=>{throw Error('not allowed')},generator:{
+    generateContent:async()=>({candidates:[{content:{parts:[{
+      functionCall:{name:'read_file',args:{file_path:'no-id'}}
+    }]}}]})
+  }});
+  await assert.rejects(api.model({model,role:'target',phase:'shadow',
+    model_call_ordinal:1,extra_args:{},messages:history.slice(0,2)}),
+    ContinuousModelBoundaryError);
+});
