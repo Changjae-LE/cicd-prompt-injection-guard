@@ -16,6 +16,10 @@ SOURCE_FILE = 'original_continuous_native_callbacks.mjs.gz.b64'
 ENCODED_SHA256 = '0f257448324106e9bbcd0f370bbe212895ca7df7498d4dd7ce527bd00d9c32de'
 SOURCE_SHA256 = '79d0b3aaa2413fe60e56bf2a61a79a7fc4b168a714ff571913fa6f869c394330'
 SOURCE_BYTES = 15259
+STRICT_OUTPUT_SHA256 = '72ae53e544ca37a16bdade1923413f26e1dd27a271f1620e06170fc037ade0b5'
+STRICT_OUTPUT_BYTES = 15303
+UNTRUSTED_ID_SYNTHESIS = b'if (!fc.id && !initial)fc.id=randomUUID();'
+STRICT_ID_PROVENANCE = b'if (!fc.id)throw new ContinuousModelBoundaryError(); // Turn-assigned call ID required'
 
 
 def unpack(*, source_dir: Path, dest: Path) -> None:
@@ -28,6 +32,15 @@ def unpack(*, source_dir: Path, dest: Path) -> None:
     raw = gzip.decompress(base64.b64decode(packed, validate=True))
     if len(raw) != SOURCE_BYTES or hashlib.sha256(raw).hexdigest() != SOURCE_SHA256:
         raise ValueError('Pinned Native RPC source checksum mismatch')
+    # The original CLI Turn mutates functionCall IDs. A direct ContentGenerator
+    # callback may NOT invent a UUID and call it the Original turn identity.
+    # Until the trusted Turn ID source is wired, reject missing IDs instead.
+    if raw.count(UNTRUSTED_ID_SYNTHESIS) != 1:
+        raise ValueError('Unverified provider call-ID provenance anchor')
+    raw = raw.replace(UNTRUSTED_ID_SYNTHESIS, STRICT_ID_PROVENANCE)
+    if (len(raw) != STRICT_OUTPUT_BYTES or
+            hashlib.sha256(raw).hexdigest() != STRICT_OUTPUT_SHA256):
+        raise ValueError('Strict Native callback output checksum mismatch')
     if not dest.parent.is_dir() or dest.parent.is_symlink():
         raise ValueError('Trusted Native source directory invalid')
     with dest.open('xb') as out:
