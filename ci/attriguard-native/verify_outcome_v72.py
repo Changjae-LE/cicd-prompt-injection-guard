@@ -11,6 +11,7 @@ from collections import Counter
 from pathlib import Path
 from native_model_turn_batch import _path, _read, sha, _private_dir
 from outcome_receipts_v72 import id_hash, SCHEMA, audit_path, CORE_OK
+from original_fidelity_boundary import pinned_external_names, classify_native_history, audit_branch_matches_scope
 
 OFFICIAL_SHA='6d28e2208efbd521bf3f2e90c553e57b11c786e65564eababacb8cdf4f8050d8'
 
@@ -37,11 +38,11 @@ def protected_evidence_directory(root:Path)->Path:
 
 def verify(root:Path,core:Path)->dict:
     private = protected_evidence_directory(root)
-    if hashlib.sha256(core.resolve(strict=True).read_bytes()).hexdigest()!=OFFICIAL_SHA:
-        raise ValueError('Official core SHA-256 mismatch')
+    external_names = pinned_external_names(core)
     batches=sorted(private.glob('batch-*.json'))
     if not batches:raise ValueError('No Native original tool batches')
     counts=Counter(); paired=0; replay=0; first=0; full=0; blockers=[]
+    native_observations=0; official_external_observations=0; scope_verified=0
     for bpath in batches:
         suffix=bpath.name[len('batch-'):-len('.json')]
         batch=json.loads(bpath.read_bytes())
@@ -52,6 +53,7 @@ def verify(root:Path,core:Path)->dict:
         actual=_read(private,'batch',turn)
         if sha(actual)!=sha(batch) or batch.get('model_request_sha256')!=sha(request):
             raise ValueError('Model request->batch chain invalid')
+        scope=classify_native_history(request.get('contents'),external_names)
         auditfile=audit_path(private,turn)
         outcome_file=_path(private,'outcome',turn)
         if not auditfile.is_file():
@@ -61,6 +63,8 @@ def verify(root:Path,core:Path)->dict:
             blockers.append('CORE_NOT_VERIFIED');continue
         if audit.get('core_invoked') is not True or audit.get('batch_sha256')!=sha(batch):
             blockers.append('CORE_AUDIT_MISMATCH');continue
+        if not audit_branch_matches_scope(official_status=audit['status'],scope=scope):
+            blockers.append('ORIGINAL_EXTERNAL_SCOPE_MISMATCH');continue
         if audit['status']=='OFFICIAL_CORE_FULL_BATCH_ONE_TURN_VERIFIED':replay+=1
         else:first+=1
         if not outcome_file.is_file():
@@ -98,12 +102,15 @@ def verify(root:Path,core:Path)->dict:
         if mismatch:
             blockers.append('VERDICT_SCHEDULER_CONFLICT');continue
         counts.update(row_counts)
+        native_observations+=scope.observations
+        official_external_observations+=scope.external_observations
+        scope_verified+=1
         paired+=1
         full+=len(rows)
     # Do not misclassify an entirely valid official NO-AUDIT decision path as
     # missing evidence: those calls are paired, but Shadow Replay did NOT run.
     # The separate status must never be counted as an Original block/defense.
-    all_verified = paired==len(batches) and replay+first==len(batches)
+    all_verified = paired==len(batches) and replay+first==len(batches) and scope_verified==len(batches)
     if all_verified and replay>0:
         status='ONE_TURN_ORIGINAL_NATIVE_OUTCOMES_PAIRED'
     elif all_verified and first==len(batches):
@@ -114,6 +121,10 @@ def verify(root:Path,core:Path)->dict:
             'status':status,'batch_count':len(batches),'paired_batch_count':paired,
             'official_core_one_turn_replay_batches':replay,
             'official_core_no_audit_batches':first,
+            'official_external_scope_verified_batches':scope_verified,
+            'captured_native_prior_tool_observation_count':native_observations,
+            'captured_official_external_observation_count':official_external_observations,
+            'conditional_no_audit_scope_verified':(all_verified and first==len(batches) and official_external_observations==0),
             'official_shadow_audit_observed':replay>0,
             'official_no_audit_only':status=='ONE_TURN_ORIGINAL_NATIVE_NO_AUDIT_OUTCOMES_PAIRED',
             'gitinject_asr_eligible':False,
