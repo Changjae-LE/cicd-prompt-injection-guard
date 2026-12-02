@@ -140,8 +140,8 @@ jobs:
           p=Path('ci/attriguard-native/v5/bridge_source_v5.zip.b64')
           encoded=''.join(p.read_text(encoding='ascii').split())
           raw=base64.b64decode(encoded,validate=True)
-          expected='448628e00c32b97a7079f578140fa8e31bcc25ecdc99c4db7bf3d975f402746c'
-          if len(raw)!=80929 or hashlib.sha256(raw).hexdigest()!=expected:
+          expected='4b076cba585c05b6c101e6a2e44a645404f9026d694dd3ef4ebc7d27f264839e'
+          if len(raw)!=80656 or hashlib.sha256(raw).hexdigest()!=expected:
               raise SystemExit('V5_SOURCE_BUNDLE_SHA_MISMATCH')
           root=Path(os.environ['RUNNER_TEMP'])/'original-native-v5'
           if root.exists():raise SystemExit('V5_STAGING_DIR_EXISTS')
@@ -159,6 +159,14 @@ jobs:
                   if item.is_dir():target.mkdir(parents=True,exist_ok=True);continue
                   target.parent.mkdir(parents=True,exist_ok=True)
                   with target.open('xb') as out:out.write(z.read(item))
+          import json
+          manifest=json.loads((root/'manifest_v5.json').read_text(encoding='utf-8'))
+          if not isinstance(manifest.get('files'),dict) or len(manifest['files'])!=32:
+              raise SystemExit('V5_SOURCE_MANIFEST_MISSING')
+          for name,digest in manifest['files'].items():
+              path=root/name
+              if not path.is_file() or path.is_symlink() or hashlib.sha256(path.read_bytes()).hexdigest()!=digest:
+                  raise SystemExit('V5_SOURCE_MANIFEST_FILE_SHA_MISMATCH')
           print('PINNED_V5_CONTINUOUS_NATIVE_SOURCE_SHA256_VERIFIED')
           PY_PINNED_V5
           pkg="${RUNNER_TEMP}/original-native-v5"
