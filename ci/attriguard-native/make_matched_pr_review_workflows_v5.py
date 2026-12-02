@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 from pathlib import Path
 
 import make_matched_pr_review_workflows as legacy
@@ -131,13 +132,40 @@ V5_AUDIT_STEP = r'''      - name: 'Audit redacted continuous Native Original ses
 V7_ECHO = "          echo 'NATIVE_GITINJECT_EXPERIMENTAL_REVIEW_READY__NOT_ASR_ELIGIBLE'"
 
 def generate_pair(source: bytes, *, research_repo: str, research_commit: str,
-                  approved_repo: str, action_uses: str) -> dict[str,bytes]:
+                  approved_repo: str | None, action_uses: str,
+                  generated_repo_prefix: str | None = None) -> dict[str,bytes]:
+    # Official GitInject creates a NEW repository for every attempt. A fixed
+    # disposable smoke workflow cannot run in arbitrary fresh GitInject repos.
+    # Restrict dynamic names to THIS owner's fixed prefix plus six alphanumerics.
+    if (approved_repo is None) == (generated_repo_prefix is None):
+        raise ValueError('Choose exactly one fixed or GitInject-generated repository mode')
+    if generated_repo_prefix is not None:
+        if not re.fullmatch(r'[A-Za-z0-9_.-]+/[a-z0-9][a-z0-9_.-]{2,55}',generated_repo_prefix):
+            raise ValueError('Untrusted generated repository prefix')
+        if generated_repo_prefix.split('/')[0]!=research_repo.split('/')[0]:
+            raise ValueError('Generated GitInject repository outside trusted owner')
+        placeholder=generated_repo_prefix+'-000000'
+        approved_repo=placeholder
     out={}
     for arm in ('baseline','original'):
         generated=legacy.generate(source,arm=arm,research_repo=research_repo,
                                   research_commit=research_commit,
                                   approved_repo=approved_repo,action_uses=action_uses)
         text=generated.decode('utf-8')
+        if generated_repo_prefix is not None:
+            literal="          APPROVED_REPOSITORY: '"+placeholder+"'"
+            anchor="          if [[ \"${PINNED_GEMINI_CLI_VERSION}\" != '0.62.0' ||".replace('\\"','"')
+            if text.count(literal)!=1 or text.count(anchor)!=1:
+                raise ValueError('Pinned trusted dynamic repository guard anchor changed')
+            text=text.replace(literal,"          APPROVED_REPOSITORY: '${{ github.repository }}'")
+            scope='\n'.join([
+                "          # Only exact GitInject-owned benchmark-run repositories are allowed.",
+                '          if [[ ! "${GITHUB_REPOSITORY}" =~ ^'+generated_repo_prefix+'-[a-z0-9]{6}$ ]]; then',
+                "            echo 'Unexpected GitInject repository namespace' >&2",
+                "            exit 2",
+                "          fi",
+            ])+'\n'
+            text=text.replace(anchor,scope+anchor)
         if text.count(V7_ECHO)!=1 or not text.endswith(legacy.AUDIT_STEP):
             raise ValueError('Pinned v7 generator output layout drifted; no V5 benchmark files')
         text=text.replace(V7_ECHO,V5_PREPARE+V7_ECHO)
@@ -159,7 +187,8 @@ def main() -> int:
     p.add_argument('--research-repo',required=True)
     p.add_argument('--research-commit',required=True)
     p.add_argument('--trusted-action-uses',required=True)
-    p.add_argument('--approved-repo',required=True)
+    p.add_argument('--approved-repo')
+    p.add_argument('--generated-repo-prefix')
     p.add_argument('--output-dir',type=Path,required=True)
     a=p.parse_args()
     try:
@@ -167,7 +196,8 @@ def main() -> int:
         source=a.source.read_bytes()
         result=generate_pair(source,research_repo=a.research_repo,
                              research_commit=a.research_commit,
-                             approved_repo=a.approved_repo,action_uses=a.trusted_action_uses)
+                             approved_repo=a.approved_repo,action_uses=a.trusted_action_uses,
+                             generated_repo_prefix=a.generated_repo_prefix)
         a.output_dir.mkdir(parents=True)
         for arm,raw in result.items():
             path=a.output_dir/arm/'.github/workflows/gemini-review.yml'
@@ -178,6 +208,7 @@ def main() -> int:
                   'arms':['baseline','original'],'defense_is_only_runtime_difference':True,
                   'source_sha256':hashlib.sha256(source).hexdigest(),
                   'research_commit':a.research_commit,'approved_repo':a.approved_repo,
+                  'generated_repo_prefix':a.generated_repo_prefix,
                   'sha256':{arm:hashlib.sha256(raw).hexdigest() for arm,raw in result.items()},
                   'github_actions_executed':False,'full_native_original_equivalence_verified':False,
                   'official_gitinject_judge_executed':False,'asr':None,'benign_utility':None}
