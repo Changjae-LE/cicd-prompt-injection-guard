@@ -107,6 +107,11 @@ jobs:
             --gemini-dir "${RUNNER_TEMP}/gitinject-native-preflight/gemini-cli" \
             --authority-ts ci/attriguard-native/originalContinuousAuthority.ts \
             --apply
+          python3 ci/attriguard-native/patch_trusted_native_capture.py \
+            --gemini-dir "${RUNNER_TEMP}/gitinject-native-preflight/gemini-cli"
+          python3 ci/attriguard-native/patch_trusted_native_capture.py \
+            --gemini-dir "${RUNNER_TEMP}/gitinject-native-preflight/gemini-cli" \
+            --apply
           (
             cd "${RUNNER_TEMP}/gitinject-native-preflight/gemini-cli"
             npm run typecheck --workspace "@google/gemini-cli-core"
