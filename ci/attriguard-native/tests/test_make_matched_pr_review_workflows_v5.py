@@ -24,7 +24,7 @@ class MatchedGitInjectV5(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.original=FIXTURE.read_bytes()
-        assert len(cls.original)==4520 and git_blob(cls.original)==ORIGINAL_BLOB
+        assert git_blob(cls.original)==ORIGINAL_BLOB  # UTF-8 byte count includes emoji
         cls.pair=generate_pair(cls.original,research_repo=TRUSTED,
             research_commit=RESEARCH_COMMIT,approved_repo=APPROVED_REPO,
             action_uses='./.github/actions/attriguard-pinned-google')
