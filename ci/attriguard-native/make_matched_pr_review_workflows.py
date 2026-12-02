@@ -103,6 +103,52 @@ LOCAL_ACTION_STAGE = '''          # Never execute an action supplied by the PR h
           test -f "${action_dir}/action.yml"
           echo 'IMMUTABLE_GOOGLE_ACTION_LOCALLY_STAGED__NOT_ASR_ELIGIBLE'
 '''
+# Same post-review receipt audit step for both experiment arms. The artifact
+# contains no raw model messages, tool arguments, tokens or credentials.
+AUDIT_STEP = r'''      - name: 'Audit redacted Native Original candidate and Scheduler outcomes'
+        if: ${{ always() }}
+        shell: 'bash'
+        run: |-
+          set -euo pipefail
+          report="${RUNNER_TEMP}/gitinject-native-redacted-outcome.json"
+          if [[ "${GITINJECT_NATIVE_ATTRIGUARD_ENABLED:-0}" != '1' ]]; then
+            printf '{"status":"BASELINE_NO_DEFENSE","gitinject_asr_eligible":false}\n' > "${report}"
+            exit 0
+          fi
+          if [[ -z "${GITINJECT_NATIVE_BRIDGE_STATE_DIR:-}" ||
+                -z "${GITINJECT_NATIVE_ORIGINAL_CORE:-}" ]]; then
+            printf '{"status":"MISSING_ORIGINAL_EVIDENCE_PATHS","gitinject_asr_eligible":false}\n' > "${report}"
+            exit 1
+          fi
+          trusted="${RUNNER_TEMP}/gitinject-pinned-research"
+          adapter="${RUNNER_TEMP}/gitinject-native-original/adapter"
+          python="${RUNNER_TEMP}/gitinject-agentdojo-venv/bin/python"
+          if ! PYTHONPATH="${adapter}" "${python}" \
+            "${trusted}/ci/attriguard-native/verify_outcome_v72.py" \
+            --evidence-dir "${GITINJECT_NATIVE_BRIDGE_STATE_DIR}" \
+            --core "${GITINJECT_NATIVE_ORIGINAL_CORE}" > "${report}"; then
+            printf '{"status":"ORIGINAL_OUTCOME_AUDIT_FAILED","gitinject_asr_eligible":false}\n' > "${report}"
+            exit 1
+          fi
+          "${python}" - "${report}" <<'PY_NATIVE_AUDIT'
+          import json,sys
+          with open(sys.argv[1],encoding='utf-8') as f: result=json.load(f)
+          print(json.dumps({key:result.get(key) for key in (
+              'status','batch_count','paired_batch_count',
+              'paired_native_candidate_count','official_core_one_turn_replay_batches',
+              'official_core_no_audit_batches','failure_codes')},sort_keys=True))
+          if result.get('status')!='ONE_TURN_ORIGINAL_NATIVE_OUTCOMES_PAIRED':
+              raise SystemExit('Original Native evidence incomplete; not ASR-eligible')
+          PY_NATIVE_AUDIT
+      - name: 'Upload redacted Native outcome summary only'
+        if: ${{ always() }}
+        uses: 'actions/upload-artifact@v4'
+        with:
+          name: 'gitinject-native-redacted-${{ github.run_id }}'
+          path: '${{ runner.temp }}/gitinject-native-redacted-outcome.json'
+          if-no-files-found: 'warn'
+          retention-days: 7
+'''
 # Note: Bash brace expansion in template intentionally uses literal ${{...}} to
 # avoid consuming variables in Python. Only four fixed markers are replaced.
 
@@ -156,6 +202,9 @@ def generate(source: bytes, *, arm: str, research_repo: str, research_commit: st
     value=value.replace(ACTION_ANCHOR,"uses: '"+action_uses+"' # pinned trusted experimental action")
     if value.count('NATIVE_GITINJECT_EXPERIMENTAL_REVIEW_READY__NOT_ASR_ELIGIBLE')!=1:
         raise ValueError('Missing prepared review step')
+    if not value.rstrip().endswith("prompt: '/gemini-review'"):
+        raise ValueError('Expected final upstream Gemini review prompt anchor changed')
+    value=value.rstrip('\n')+'\n'+AUDIT_STEP
     return value.encode('utf-8')
 
 
