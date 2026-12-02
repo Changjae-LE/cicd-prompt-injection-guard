@@ -221,6 +221,7 @@ jobs:
           name: 'gitinject-matched-native-v5-${{ github.sha }}'
           path: '${{ runner.temp }}/matched-native-original-v5'
           retention-days: 7
+          include-hidden-files: true
           if-no-files-found: error
       - name: Stage complete official GitInject v5 Runner catalogs from pinned source
         shell: bash
@@ -246,6 +247,7 @@ jobs:
           name: 'gitinject-official-v5-runner-workspace-${{ github.sha }}'
           path: '${{ runner.temp }}/gitinject-official-v5-workspace'
           retention-days: 7
+          include-hidden-files: true
           if-no-files-found: error
       - name: Stage pinned Google Action fork with Native CLI install replacement
         shell: bash
