@@ -96,6 +96,22 @@ jobs:
           set -euo pipefail
           node --test ci/attriguard-native/tests/test_original_continuous_client.mjs
           echo 'PINNED_ORIGINAL_CONTINUOUS_NODE_PROTOCOL_TESTED_OFFLINE'
+      - name: Verify continuous Original Scheduler source patch and TypeScript (offline)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 ci/attriguard-native/patch_original_continuous_scheduler.py \
+            --gemini-dir "${RUNNER_TEMP}/gitinject-native-preflight/gemini-cli" \
+            --authority-ts ci/attriguard-native/originalContinuousAuthority.ts
+          python3 ci/attriguard-native/patch_original_continuous_scheduler.py \
+            --gemini-dir "${RUNNER_TEMP}/gitinject-native-preflight/gemini-cli" \
+            --authority-ts ci/attriguard-native/originalContinuousAuthority.ts \
+            --apply
+          (
+            cd "${RUNNER_TEMP}/gitinject-native-preflight/gemini-cli"
+            npm run typecheck --workspace "@google/gemini-cli-core"
+          )
+          echo 'PINNED_ORIGINAL_CONTINUOUS_SCHEDULER_TYPECHECK_VERIFIED_NO_LIVE_ACTION'
       - name: Stage pinned Google Action fork with Native CLI install replacement
         shell: bash
         run: |
