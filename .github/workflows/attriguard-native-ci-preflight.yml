@@ -21,6 +21,7 @@ on:
 
 permissions:
   contents: read
+  statuses: write
 
 jobs:
   pinned-source-build:
@@ -241,3 +242,25 @@ jobs:
               raise SystemExit('Native one-turn outcome audit incomplete; NO ASR claim')
           PY
           echo 'CI_NATIVE_ONE_TURN_DIAGNOSTIC_PAIRED__NOT_GITINJECT_ASR'
+      - name: Publish redacted v5 validation status
+        if: always()
+        shell: bash
+        env:
+          CI_JOB_STATUS: ${{ job.status }}
+          GH_STATUS_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          case "${CI_JOB_STATUS}" in
+            success) state=success ;;
+            failure|cancelled) state=failure ;;
+            *) state=error ;;
+          esac
+          payload="$(printf '{"state":"%s","context":"research/original-native-v5-preflight","description":"Trusted offline Original Native v5 build; not a GitInject ASR result"}' "$state")"
+          curl --fail --silent --show-error --retry 2 \
+            --request POST \
+            --header "Accept: application/vnd.github+json" \
+            --header "Authorization: Bearer ${GH_STATUS_TOKEN}" \
+            --header "X-GitHub-Api-Version: 2022-11-28" \
+            --data "$payload" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/statuses/${GITHUB_SHA}" > /dev/null
+          echo 'V5_REDACTED_COMMIT_STATUS_PUBLISHED'
