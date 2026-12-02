@@ -65,6 +65,9 @@ jobs:
           python3 -m unittest discover \
             -s ci/attriguard-native/tests \
             -p 'test_original_*.py' -v
+          python3 -m unittest discover \
+            -s ci/attriguard-native/tests \
+            -p 'test_verify_continuous_v5_evidence.py' -v
           python3 - "${RUNNER_TEMP}/official-core/AttriGuard.py" <<'PY_ORIGINAL_SCOPE'
           import sys
           from pathlib import Path
