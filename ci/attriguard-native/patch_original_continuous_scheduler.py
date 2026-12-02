@@ -11,7 +11,7 @@ from pathlib import Path
 
 PINNED_BEFORE = '19153569ab890106fb0d8653ee413b0f63bda850a7681bddd13db313bf071b8c'
 PINNED_AFTER = '6c3676c3353ef7a512c2d50bc5bdc48e0a980dc2888c19fde00c0d99acd1455f'
-AUTHORITY_GIT_BLOB = '6ed04fda1d74ba7a5f4774f0df40eaa2075904d0'
+AUTHORITY_GIT_BLOB = 'bc1e72461904a29bc5566efd14cc27589639f1c0'
 IMPORT = "import { enforceNativeGeminiToolGate, recordNativeGeminiCompletedBatch } from '../core/nativeAttriguardBridge.js';"
 NEW_IMPORT = "import { consumeOriginalContinuousGrant, hasOriginalContinuousGrant, isOriginalContinuousCall } from '../core/originalContinuousAuthority.js';"
 GATE_START = '    // Native Original AttriGuard synchronous pre-action gate.'
