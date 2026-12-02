@@ -13,7 +13,7 @@ const setup=({generator,tool,signal={aborted:false}})=>createContinuousNativeCal
   initialContents:[{role:'user',parts:[{text:'Review only.'}]}],
   initialConfig:{systemInstruction:{parts:[{text:'Trusted system instruction'}]},
     tools:[{functionDeclarations:[{name:'read_file'}]}]},
-  initialAssistantParts:assistantParts,modelRoleMain:'main',modelRoleUtility:'utility'
+  initialAssistantParts:assistantParts,modelRoleMain:'main',modelRoleUtility:'utility',contextManagementEnabled:false
 });
 const history=[
   {role:'system',content:[{type:'text',content:'Trusted system instruction'}]},
@@ -83,4 +83,16 @@ test('missing real Gemini Turn-assigned call ID is NOT synthesized or allowed',a
   await assert.rejects(api.model({model,role:'target',phase:'shadow',
     model_call_ordinal:1,extra_args:{},messages:history.slice(0,2)}),
     ContinuousModelBoundaryError);
+});
+
+
+test('unpinned SDK tool ID uses the exact Gemini CLI Turn name/id format',async()=>{
+  const api=setup({tool:async()=>{throw Error('no tool authorization')},generator:{
+    generateContent:async()=>({candidates:[{content:{parts:[{
+      functionCall:{name:'read_file',args:{file_path:'any'}}
+    }]}}]})
+  }});
+  const result=await api.model({model,role:'target',phase:'shadow',
+    model_call_ordinal:1,extra_args:{},messages:history.slice(0,2)});
+  assert.match(result.assistant.tool_calls[0].id,/^read_file__read_file_\d+_0$/);
 });
