@@ -104,7 +104,7 @@ def assess_native_multiturn(request_contents: list[list],
         status = 'NATIVE_NO_EXTERNAL_HISTORY_CONTINUOUS'
     return TraceReport(status, len(request_contents), len(all_obs), len(all_ext),
                        len(repeated), prefix_pairs,
-                       prefix_pairs == len(request_contents) - 1)
+                       (len(request_contents) > 1 and prefix_pairs == len(request_contents) - 1))
 
 
 def trace_from_pinned_receipts(private: Path,
