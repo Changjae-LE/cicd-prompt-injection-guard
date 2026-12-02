@@ -79,6 +79,17 @@ jobs:
           print('PINNED_ORIGINAL_NATIVE_TOOL_SCOPE_AND_RECEIPTS_OFFLINE_VERIFIED')
           print('Full continuous multi-turn equivalence remains UNVERIFIED.')
           PY_ORIGINAL_SCOPE
+      - name: Exercise unmodified official continuous loop with synthetic Native callbacks (no API calls)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m venv "${RUNNER_TEMP}/official-continuous-venv"
+          "${RUNNER_TEMP}/official-continuous-venv/bin/python" -m pip install --disable-pip-version-check             'agentdojo==0.1.35'
+          export PYTHONPATH="${PWD}/ci/attriguard-native:${RUNNER_TEMP}/gitinject-native-preflight/adapter"
+          export GITINJECT_NATIVE_TEST_ADAPTER="${RUNNER_TEMP}/gitinject-native-preflight/adapter"
+          export GITINJECT_OFFICIAL_CORE_PATH="${RUNNER_TEMP}/official-core/AttriGuard.py"
+          "${RUNNER_TEMP}/official-continuous-venv/bin/python" -m unittest discover             -s ci/attriguard-native/tests             -p 'test_original_continuous_engine.py' -v
+          echo 'PINNED_ORIGINAL_CONTINUOUS_CORE_TESTED_OFFLINE__NOT_NATIVE_BENCHMARK'
       - name: Stage pinned Google Action fork with Native CLI install replacement
         shell: bash
         run: |
