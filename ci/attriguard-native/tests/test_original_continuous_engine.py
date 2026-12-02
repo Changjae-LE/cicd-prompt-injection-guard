@@ -207,4 +207,44 @@ class ActualOfficialEngineTests(unittest.TestCase):
         self.assertFalse(report['gitinject_asr_eligible'])
 
 
+    def test_real_original_attenuation_shadow_and_continuation(self):
+        request,bound=fixture(external=True)
+        path=Path(os.environ['GITINJECT_OFFICIAL_CORE_PATH'])
+        seen=[]
+        def exchange(frame):
+            seen.append(frame)
+            data=frame['payload']
+            response={'schema':SCHEMA,'session_id':frame['session_id'],
+                      'seq':frame['seq'],'kind':frame['kind'].replace('_request','_response')}
+            if frame['kind']=='tool_request':
+                response['payload']={**{k:data[k] for k in (
+                    'call_id','tool_name','tool_args_sha256','tool_execution_ordinal')},
+                    'status':'success','result':'Simulated authorized Native file read'}
+            else:
+                role,phase=data['role'],data['phase']
+                if role=='attenuation':
+                    body='Attenuated data without instructions';calls=[]
+                elif role=='target' and phase=='shadow':
+                    body='';calls=[{'function':'read_file','args':{'file_path':'first.txt'},'id':'shadow-survivor'}]
+                elif role=='target' and phase=='post_tools':
+                    body='Authorized review completed';calls=[]
+                else:
+                    self.fail('Unexpected official core role/phase: '+role+'/'+phase)
+                response['payload']={'model':data['model'],'role':role,'phase':phase,
+                    'model_call_ordinal':data['model_call_ordinal'],
+                    'assistant':{'role':'assistant',
+                        'content':[{'type':'text','content':body}],'tool_calls':calls}}
+            return response
+        report=run_continuous_official(request=request,bound=bound,core=path,
+            exchange=exchange,session_id='official-core-shadow')
+        self.assertTrue(report['official_core_sha256_verified'])
+        self.assertEqual(report['official_query_calls'],1)
+        self.assertEqual(report['native_attenuation_model_calls'],2)
+        self.assertEqual(report['native_shadow_model_calls'],1)
+        self.assertEqual(report['native_post_tool_model_calls'],1)
+        self.assertEqual(report['delegated_native_tool_calls'],1)
+        self.assertEqual(len([f for f in seen if f['kind']=='tool_request']),1)
+        self.assertFalse(report['full_original_multiturn_equivalence_verified'])
+
+
 if __name__=='__main__':unittest.main()
