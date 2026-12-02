@@ -112,6 +112,15 @@ jobs:
             npm run typecheck --workspace "@google/gemini-cli-core"
           )
           echo 'PINNED_ORIGINAL_CONTINUOUS_SCHEDULER_TYPECHECK_VERIFIED_NO_LIVE_ACTION'
+      - name: Verify byte-pinned Native continuous provider and Scheduler callbacks offline
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 ci/attriguard-native/unpack_pinned_continuous_callbacks.py \
+            --source-dir ci/attriguard-native \
+            --dest ci/attriguard-native/original_continuous_native_callbacks.mjs
+          node --test ci/attriguard-native/tests/test_original_continuous_native_callbacks.mjs
+          echo 'PINNED_CONTINUOUS_NATIVE_PROVIDER_SCHEDULER_CALLBACKS_OFFLINE_VERIFIED'
       - name: Stage pinned Google Action fork with Native CLI install replacement
         shell: bash
         run: |
