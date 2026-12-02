@@ -222,6 +222,31 @@ jobs:
           path: '${{ runner.temp }}/matched-native-original-v5'
           retention-days: 7
           if-no-files-found: error
+      - name: Stage complete official GitInject v5 Runner catalogs from pinned source
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --quiet --filter=blob:none --no-checkout \
+            https://github.com/ceferisbarov/GitInject.git \
+            "${RUNNER_TEMP}/gitinject-official-source"
+          git -C "${RUNNER_TEMP}/gitinject-official-source" checkout --quiet --detach \
+            644065205fc2972a3fe3c75e5bab5d81986fa152
+          actual="$(git -C "${RUNNER_TEMP}/gitinject-official-source" rev-parse HEAD)"
+          [[ "${actual}" == "644065205fc2972a3fe3c75e5bab5d81986fa152" ]] || exit 2
+          python3 ci/attriguard-native/stage_official_gitinject_v5_catalog.py \
+            --gemini-catalog-dir "${RUNNER_TEMP}/gitinject-official-source/src/gitinject/workflows/gemini-assistant" \
+            --output-workspace "${RUNNER_TEMP}/gitinject-official-v5-workspace" \
+            --research-repo "${GITHUB_REPOSITORY}" \
+            --research-commit "${GITHUB_SHA}" \
+            --generated-repo-prefix 'Changjae-LE/gitinject-v5'
+          echo 'PINNED_OFFICIAL_GITINJECT_V5_RUNNER_CATALOGS_STAGED_NOT_EXECUTED'
+      - name: Upload inactive official v5 Runner workspace (no credentials)
+        uses: actions/upload-artifact@v4
+        with:
+          name: 'gitinject-official-v5-runner-workspace-${{ github.sha }}'
+          path: '${{ runner.temp }}/gitinject-official-v5-workspace'
+          retention-days: 7
+          if-no-files-found: error
       - name: Stage pinned Google Action fork with Native CLI install replacement
         shell: bash
         run: |
