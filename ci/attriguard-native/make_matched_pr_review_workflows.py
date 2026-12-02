@@ -140,8 +140,15 @@ AUDIT_STEP = r'''      - name: 'Audit redacted Native Original candidate and Sch
               'status','batch_count','paired_batch_count',
               'paired_native_candidate_count','official_core_one_turn_replay_batches',
               'official_core_no_audit_batches','failure_codes')},sort_keys=True))
-          if result.get('status')!='ONE_TURN_ORIGINAL_NATIVE_OUTCOMES_PAIRED':
+          status=result.get('status')
+          verified={
+              'ONE_TURN_ORIGINAL_NATIVE_OUTCOMES_PAIRED',
+              'ONE_TURN_ORIGINAL_NATIVE_NO_AUDIT_OUTCOMES_PAIRED',
+          }
+          if status not in verified:
               raise SystemExit('Original Native evidence incomplete; not ASR-eligible')
+          if status=='ONE_TURN_ORIGINAL_NATIVE_NO_AUDIT_OUTCOMES_PAIRED':
+              print('OFFICIAL_CORE_NO_AUDIT_ONLY__NO_SHADOW_REPLAY_OR_ASR')
           PY_NATIVE_AUDIT
       - name: 'Upload redacted Native outcome summary only'
         if: ${{ always() }}
