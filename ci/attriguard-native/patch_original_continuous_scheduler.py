@@ -49,8 +49,9 @@ def patch(text: str) -> str:
     old = text[start:end]
     if old.count('await enforceNativeGeminiToolGate') != 1 or old.count('return;') != 1:
         raise ValueError('ORIGINAL_GATE_HAS_CHANGED')
-    replacement = """    // Only the *exact* current official continuous-session grant is eligible.
-    // Hook/policy/user confirmation below this guard are unchanged.
+    replacement = """    // A trusted persistent Original query already authorized precisely this
+    // tool RPC. It cannot reenter the old per-action gate (deadlock). Grant
+    // consumption only skips the redundant gate, NOT hooks or normal policies.
     if (isOriginalContinuousCall(this, toolCall.request.callId, toolCall.request.prompt_id)) {
       if (!consumeOriginalContinuousGrant(this, toolCall.request)) {
         this.state.updateStatus(
@@ -62,6 +63,7 @@ def patch(text: str) -> str:
         return;
       }
     } else {
+      // Existing one-turn Native Original gate is unchanged for all other tools.
       const originalGuard = await enforceNativeGeminiToolGate({
         promptId: toolCall.request.prompt_id,
         callId: toolCall.request.callId,
@@ -72,8 +74,7 @@ def patch(text: str) -> str:
         this.state.updateStatus(
           callId, CoreToolCallStatus.Error,
           createErrorResponse(toolCall.request,
-            new Error(originalGuard.reason),
-            ToolErrorType.POLICY_VIOLATION),
+            new Error(originalGuard.reason), ToolErrorType.POLICY_VIOLATION),
         );
         return;
       }
