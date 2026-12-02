@@ -10,8 +10,14 @@ import hashlib
 import os
 from pathlib import Path
 
-BEFORE_SHA='23c2f30cd05673e42a8569e17b748941666934403312b11c837a8891ffc1c9d9'
-AFTER_SHA='1a419138721fba020d77680ba65def5b0f54a1ab23ac612d5cce86b9df402326'
+# The actively staged GitInject CI source is the independently hash-verified
+# review-trial overlay. The earlier local read-only source remains pinned too.
+PINNED_BEFORE_AFTER={
+    '23c2f30cd05673e42a8569e17b748941666934403312b11c837a8891ffc1c9d9':
+        '1a419138721fba020d77680ba65def5b0f54a1ab23ac612d5cce86b9df402326',
+    '91dc2d956518265d8e798908fb32c60e64c3f1a53583b04e2f37541495ec1951':
+        None,  # Review-trial overlay: SHA-pinned input + deterministic anchored patch.
+}
 
 def update(src: str)->str:
     chunks=[
@@ -70,19 +76,21 @@ def run(file: Path, apply: bool)->None:
         raise ValueError('untrusted capture source')
     raw=file.read_bytes()
     h=hashlib.sha256(raw).hexdigest()
-    if h==AFTER_SHA:
-        print('PINNED_ORIGINAL_NATIVE_CAPTURE_HANDOFF_ALREADY_STAGED');return
-    if h!=BEFORE_SHA:
-        raise ValueError('wrong Gemini Native capture SHA')
+    if h not in PINNED_BEFORE_AFTER:
+        raise ValueError('PINNED_CAPTURE_SOURCE_SHA_MISMATCH')
     patched=update(raw.decode('utf8')).encode('utf8')
-    if hashlib.sha256(patched).hexdigest()!=AFTER_SHA:
-        raise ValueError('updated capture source hash mismatch')
+    digest=hashlib.sha256(patched).hexdigest()
+    expected=PINNED_BEFORE_AFTER[h]
+    if expected is not None and digest!=expected:
+        raise ValueError('PINNED_CAPTURE_RESULT_SHA_MISMATCH')
     if apply:
         temp=file.with_suffix('.ts.pending')
         if temp.exists():raise ValueError('capture source staging collision')
         with temp.open('xb') as fp:fp.write(patched)
         os.replace(temp,file)
     print('PINNED_ORIGINAL_NATIVE_CAPTURE_HANDOFF_'+('STAGED' if apply else 'VERIFIED_NOT_APPLIED'))
+    # This is only the digest of trusted modified *code*, never prompt/tool data.
+    print('PINNED_CAPTURE_OUTPUT_SHA256='+digest)
 
 if __name__=='__main__':
     p=argparse.ArgumentParser()
@@ -91,5 +99,11 @@ if __name__=='__main__':
     args=p.parse_args()
     file=args.gemini_dir/'packages/core/src/core/nativeAttriguardBridge.ts'
     try:run(file,args.apply)
-    except (OSError,ValueError,UnicodeError):
-        raise SystemExit('PINNED_NATIVE_CAPTURE_HANDOFF_REFUSED') from None
+    except (OSError,ValueError,UnicodeError) as exc:
+        reason=str(exc)
+        allowed={'PINNED_CAPTURE_SOURCE_SHA_MISMATCH',
+                 'PINNED_CAPTURE_RESULT_SHA_MISMATCH',
+                 'Native trust capture anchor not pinned',
+                 'Native trust handoff insertion point invalid'}
+        code=reason if reason in allowed else 'INVALID_SOURCE_OR_OUTPUT'
+        raise SystemExit('PINNED_NATIVE_CAPTURE_HANDOFF_REFUSED: '+code) from None
