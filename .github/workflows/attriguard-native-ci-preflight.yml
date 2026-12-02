@@ -54,6 +54,31 @@ jobs:
           set -euo pipefail
           python3 ci/attriguard-native/fetch_pinned_official_core.py \
             --dest "${RUNNER_TEMP}/official-core/AttriGuard.py"
+      - name: Verify official multi-turn boundary and Native receipt scope offline
+        shell: bash
+        env:
+          GITINJECT_NATIVE_TEST_ADAPTER: ${{ runner.temp }}/gitinject-native-preflight/adapter
+        run: |
+          set -euo pipefail
+          export PYTHONPATH="${PWD}/ci/attriguard-native:${GITINJECT_NATIVE_TEST_ADAPTER}"
+          python3 -m unittest discover \
+            -s ci/attriguard-native/tests \
+            -p 'test_original_fidelity_scope.py' -v
+          python3 - "${RUNNER_TEMP}/official-core/AttriGuard.py" <<'PY_ORIGINAL_SCOPE'
+          import sys
+          from pathlib import Path
+          from original_fidelity_boundary import pinned_external_names
+          names=pinned_external_names(Path(sys.argv[1]))
+          if 'read_file' not in names:
+              raise SystemExit('Pinned Original read_file boundary absent')
+          if any(x in names for x in (
+              'pull_request_read',
+              'pull_request_review_write',
+              'add_comment_to_pending_review')):
+              raise SystemExit('Unexpected GitHub MCP coverage in pinned Original')
+          print('PINNED_ORIGINAL_NATIVE_TOOL_SCOPE_AND_RECEIPTS_OFFLINE_VERIFIED')
+          print('Full continuous multi-turn equivalence remains UNVERIFIED.')
+          PY_ORIGINAL_SCOPE
       - name: Stage pinned Google Action fork with Native CLI install replacement
         shell: bash
         run: |
