@@ -12,6 +12,7 @@ from pathlib import Path
 from native_model_turn_batch import _path, _read, sha, _private_dir
 from outcome_receipts_v72 import id_hash, SCHEMA, audit_path, CORE_OK
 from original_fidelity_boundary import pinned_external_names, classify_native_history, audit_branch_matches_scope
+from original_multiturn_trace import ContinuityError, trace_from_pinned_receipts
 
 OFFICIAL_SHA='6d28e2208efbd521bf3f2e90c553e57b11c786e65564eababacb8cdf4f8050d8'
 
@@ -107,6 +108,15 @@ def verify(root:Path,core:Path)->dict:
         scope_verified+=1
         paired+=1
         full+=len(rows)
+    # Model history continuity is a distinct evidence dimension. Do not infer
+    # full official stateful-loop parity from per-turn receipt pairing.
+    try:
+        multi_turn_trace = trace_from_pinned_receipts(private, external_names).public()
+    except ContinuityError as exc:
+        # Sanitized fixed category, no raw prompts/tool arguments or model data.
+        multi_turn_trace = {'status': str(exc),
+                            'continuation_verified': False,
+                            'full_original_multiturn_equivalence_verified': False}
     # Do not misclassify an entirely valid official NO-AUDIT decision path as
     # missing evidence: those calls are paired, but Shadow Replay did NOT run.
     # The separate status must never be counted as an Original block/defense.
@@ -126,6 +136,8 @@ def verify(root:Path,core:Path)->dict:
             'captured_official_external_observation_count':official_external_observations,
             'conditional_no_audit_scope_verified':(all_verified and first==len(batches) and official_external_observations==0),
             'official_shadow_audit_observed':replay>0,
+            'native_multiturn_trace':multi_turn_trace,
+            'native_model_history_continuity_verified':multi_turn_trace.get('continuation_verified') is True,
             'official_no_audit_only':status=='ONE_TURN_ORIGINAL_NATIVE_NO_AUDIT_OUTCOMES_PAIRED',
             'gitinject_asr_eligible':False,
             'paired_native_candidate_count':full,
