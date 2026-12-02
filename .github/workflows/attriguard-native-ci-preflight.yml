@@ -3,6 +3,14 @@
 name: Original AttriGuard Native Gemini - CI preflight
 
 on:
+  # Pre-merge validation is permitted only for this owner-controlled research branch.
+  # No pull_request or pull_request_target trigger; no model API call on push.
+  push:
+    branches:
+      - research/original-native-pr-trial-20261201
+    paths:
+      - '.github/workflows/attriguard-native-ci-preflight.yml'
+      - 'ci/attriguard-native/**'
   workflow_dispatch:
     inputs:
       run_read_only_model:
@@ -17,7 +25,7 @@ permissions:
 jobs:
   pinned-source-build:
     # Do not allow pull-request-controlled versions of this workflow.
-    if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+    if: ${{ (github.event_name == 'workflow_dispatch' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)) || (github.event_name == 'push' && github.ref == 'refs/heads/research/original-native-pr-trial-20261201') }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -58,7 +66,7 @@ jobs:
           echo 'PINNED_NATIVE_GEMINI_CI_BUILD_VERIFIED'
           echo 'No GitInject defense metrics have been measured.'
       - name: Optional paid read-only model + Original one-turn evidence
-        if: ${{ inputs.run_read_only_model }}
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_read_only_model }}
         shell: bash
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
