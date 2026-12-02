@@ -129,6 +129,55 @@ jobs:
           node --test ci/attriguard-native/tests/test_original_continuous_native_callbacks.mjs
           node --test ci/attriguard-native/tests/test_original_noninteractive_handoff.mjs
           echo 'PINNED_CONTINUOUS_NATIVE_PROVIDER_SCHEDULER_CALLBACKS_OFFLINE_VERIFIED'
+      - name: Verify v5 pinned noninteractive Original handoff and full Gemini build
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY_PINNED_V5'
+          import base64,hashlib,io,os,zipfile
+          from pathlib import Path
+          p=Path('ci/attriguard-native/v5/bridge_source_v5.zip.b64')
+          encoded=''.join(p.read_text(encoding='ascii').split())
+          raw=base64.b64decode(encoded,validate=True)
+          expected='448628e00c32b97a7079f578140fa8e31bcc25ecdc99c4db7bf3d975f402746c'
+          if len(raw)!=80929 or hashlib.sha256(raw).hexdigest()!=expected:
+              raise SystemExit('V5_SOURCE_BUNDLE_SHA_MISMATCH')
+          root=Path(os.environ['RUNNER_TEMP'])/'original-native-v5'
+          if root.exists():raise SystemExit('V5_STAGING_DIR_EXISTS')
+          root.mkdir(mode=0o700)
+          prefix='GitInject_Original_Native_Continuous_Handoff_v5/'
+          with zipfile.ZipFile(io.BytesIO(raw)) as z:
+              if z.testzip() is not None:raise SystemExit('V5_SOURCE_ZIP_CORRUPT')
+              for item in z.infolist():
+                  name=item.filename
+                  if not name.startswith(prefix):raise SystemExit('V5_ZIP_TRAVERSAL_REFUSED')
+                  rel=Path(name[len(prefix):])
+                  if not rel.parts or '..' in rel.parts or rel.is_absolute():
+                      raise SystemExit('V5_ZIP_TRAVERSAL_REFUSED')
+                  target=root/rel
+                  if item.is_dir():target.mkdir(parents=True,exist_ok=True);continue
+                  target.parent.mkdir(parents=True,exist_ok=True)
+                  with target.open('xb') as out:out.write(z.read(item))
+          print('PINNED_V5_CONTINUOUS_NATIVE_SOURCE_SHA256_VERIFIED')
+          PY_PINNED_V5
+          pkg="${RUNNER_TEMP}/original-native-v5"
+          gemini="${RUNNER_TEMP}/gitinject-native-preflight/gemini-cli"
+          python3 "$pkg/src/patch/patch_pinned_noninteractive_v5.py" \
+            --gemini-dir "$gemini" \
+            --entrypoint-ts "$pkg/src/native/originalNoninteractiveEntrypoint.ts" --apply
+          python3 "$pkg/src/patch/stage_trusted_v5_modules.py" \
+            --source "$pkg/src/native" --runner-temp "${RUNNER_TEMP}" --apply
+          python3 "$pkg/src/patch/tests_v5_patcher.py"
+          node --test "$pkg"/src/native/tests/test_*.mjs \
+            "$pkg/src/backend/tests/test_original_continuous_client.mjs"
+          (
+            cd "$gemini"
+            npm run build --workspace "@google/gemini-cli-core"
+            npm run typecheck --workspace "@google/gemini-cli-core"
+            npm run build --workspace "@google/gemini-cli"
+            npm run typecheck --workspace "@google/gemini-cli"
+          )
+          echo 'PINNED_ORIGINAL_V5_NONINTERACTIVE_BUILD_VERIFIED_NO_MODEL_CALLS__NOT_GITINJECT_ASR'
       - name: Stage pinned Google Action fork with Native CLI install replacement
         shell: bash
         run: |
