@@ -206,7 +206,10 @@ class ActualOfficialEngineTests(unittest.TestCase):
             exchange=exchange,session_id='official-core-no-audit')
         self.assertTrue(report['official_core_sha256_verified'])
         self.assertEqual(report['official_query_calls'],1)
-        self.assertEqual(report['native_model_calls'],1)
+        # The first read executes without Shadow audit; the resulting
+        # external read_file output triggers TWO level-2 attenuation calls
+        # and then ONE real post-tool target model continuation.
+        self.assertEqual(report['native_model_calls'],3)
         self.assertEqual(report['delegated_native_tool_calls'],1)
         self.assertEqual(report['native_shadow_model_calls'],0)
         # The first decision was no-audit. Original then attenuates the
