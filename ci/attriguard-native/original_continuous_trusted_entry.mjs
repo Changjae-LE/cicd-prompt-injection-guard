@@ -25,7 +25,7 @@ function equal(a,b) {
 export async function runTrustedOriginalNativeTurn({
   python,worker,stateDir,core,turnId,promptId,candidate,
   initialContents,initialConfig,initialAssistantParts,
-  generator,executeAuthorizedTool,signal,modelRoleMain,modelRoleUtility,
+  generator,executeAuthorizedTool,signal,modelRoleMain,modelRoleUtility,contextManagementEnabled,
   timeoutMs=240000,
 }) {
   if(!object(candidate)||typeof candidate.call_id!=='string'||!candidate.call_id||
@@ -33,7 +33,8 @@ export async function runTrustedOriginalNativeTurn({
      !Array.isArray(initialAssistantParts)||!initialAssistantParts.length||
      !Array.isArray(initialContents)||!initialContents.length||
      !object(initialConfig)||!generator||!executeAuthorizedTool||
-     typeof executeAuthorizedTool!=='function'||!signal||signal.aborted) {
+     typeof executeAuthorizedTool!=='function'||!signal||signal.aborted||
+     typeof contextManagementEnabled!=='boolean') {
     throw new OriginalContinuousEntrypointError();
   }
   const matches=initialAssistantParts.filter(part=>
@@ -44,7 +45,7 @@ export async function runTrustedOriginalNativeTurn({
   const callbacks=createContinuousNativeCallbacks({
     generator,executeAuthorizedTool,signal,promptId,
     initialContents,initialConfig,initialAssistantParts,
-    modelRoleMain,modelRoleUtility,
+    modelRoleMain,modelRoleUtility,contextManagementEnabled,
   });
   const report=await runOriginalContinuousSession({
     python,worker,stateDir,core,turnId,promptId,candidate,callbacks,timeoutMs,
