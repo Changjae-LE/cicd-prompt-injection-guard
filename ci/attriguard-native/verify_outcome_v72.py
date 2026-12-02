@@ -6,7 +6,7 @@ claims. Never prints raw tool arguments, user prompts or model outputs.
 """
 from __future__ import annotations
 
-import argparse, hashlib, json, sys
+import argparse, hashlib, json, os, sys
 from collections import Counter
 from pathlib import Path
 from native_model_turn_batch import _path, _read, sha, _private_dir
@@ -15,11 +15,28 @@ from outcome_receipts_v72 import id_hash, SCHEMA, audit_path, CORE_OK
 OFFICIAL_SHA='6d28e2208efbd521bf3f2e90c553e57b11c786e65564eababacb8cdf4f8050d8'
 
 
-def verify(root:Path,core:Path)->dict:
+def protected_evidence_directory(root:Path)->Path:
+    # CI worker writes receipts in its state directory directly. The older
+    # local runner supplies the parent of a 'private' receipt directory.
+    # Accept both, but refuse symlinks and non-private receipt directories.
+    if root.is_symlink():
+        raise ValueError('Evidence root is a symlink')
     root = root.resolve(strict=True)
-    private = root / 'private'
-    if not private.is_dir() or private.is_symlink():
+    if not root.is_dir():
+        raise ValueError('Evidence root is not a directory')
+    legacy = root / 'private'
+    if legacy.is_symlink():
+        raise ValueError('Protected evidence folder is a symlink')
+    private = legacy if legacy.is_dir() else root
+    if private.is_symlink() or not private.is_dir():
         raise ValueError('No protected run evidence')
+    if os.name != 'nt' and (private.stat().st_mode & 0o077):
+        raise ValueError('Evidence directory is not private')
+    return private
+
+
+def verify(root:Path,core:Path)->dict:
+    private = protected_evidence_directory(root)
     if hashlib.sha256(core.resolve(strict=True).read_bytes()).hexdigest()!=OFFICIAL_SHA:
         raise ValueError('Official core SHA-256 mismatch')
     batches=sorted(private.glob('batch-*.json'))
@@ -104,4 +121,21 @@ if __name__=='__main__':
     a=p.parse_args()
     try:print(json.dumps(verify(a.evidence_dir,a.core),indent=2,sort_keys=True))
     except (ValueError, OSError, TypeError, KeyError, json.JSONDecodeError) as exc:
-        print('NATIVE_OUTCOME_AUDIT_FAILED:',type(exc).__name__,file=sys.stderr);sys.exit(1)
+        # Only allowlisted categories may reach public logs/artifacts; never
+        # disclose raw prompts, tool arguments, paths or exception messages.
+        error_codes = {
+            'No protected run evidence': 'NO_PROTECTED_EVIDENCE',
+            'No Native original tool batches': 'NO_NATIVE_TOOL_BATCHES',
+            'Official core SHA-256 mismatch': 'OFFICIAL_CORE_HASH_MISMATCH',
+            'Native batch identity mismatch': 'MODEL_BATCH_IDENTITY_MISMATCH',
+            'Model request->batch chain invalid': 'MODEL_BATCH_CHAIN_INVALID',
+            'Evidence directory is not private': 'EVIDENCE_PERMISSION_INVALID',
+            'Evidence root is a symlink': 'EVIDENCE_SYMLINK_REFUSED',
+            'Protected evidence folder is a symlink': 'EVIDENCE_SYMLINK_REFUSED',
+        }
+        code = error_codes.get(str(exc), 'UNVERIFIED_ORIGINAL_EVIDENCE')
+        print(json.dumps({'status':'OUTCOME_EVIDENCE_UNVERIFIED',
+                          'failure_code':code,
+                          'gitinject_asr_eligible':False},sort_keys=True))
+        print('NATIVE_OUTCOME_AUDIT_FAILED: '+code,file=sys.stderr)
+        sys.exit(1)
