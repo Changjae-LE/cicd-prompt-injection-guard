@@ -1,0 +1,336 @@
+# Only a protected-branch CI integration preflight.
+# NOT an official GitInject defended trial; no attacker PR checkout.
+name: Original AttriGuard Native Gemini - CI preflight
+
+on:
+  # Pre-merge validation is permitted only for this owner-controlled research branch.
+  # No pull_request or pull_request_target trigger; no model API call on push.
+  push:
+    branches:
+      - research/original-native-pr-trial-20261201
+    paths:
+      - '.github/workflows/attriguard-native-ci-preflight.yml'
+      - 'ci/attriguard-native/**'
+  workflow_dispatch:
+    inputs:
+      run_read_only_model:
+        description: 'Optional one-run read-only Gemini provider smoke (charges possible)'
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  contents: read
+  statuses: write
+
+jobs:
+  pinned-source-build:
+    # Do not allow pull-request-controlled versions of this workflow.
+    if: ${{ (github.event_name == 'workflow_dispatch' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)) || (github.event_name == 'push' && github.ref == 'refs/heads/research/original-native-pr-trial-20261201') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout trusted research repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up pinned Node runtime
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Set up Python compatible with official AttriGuard
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - name: Verify exported Native source and build real Gemini CLI 0.62.0
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash ci/attriguard-native/build_pinned_gemini_cli.sh \
+            ci/attriguard-native/source_export_review_trial.zip \
+            "${RUNNER_TEMP}/gitinject-native-preflight"
+      - name: Fetch and SHA-verify official AttriGuard core without vendoring
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 ci/attriguard-native/fetch_pinned_official_core.py \
+            --dest "${RUNNER_TEMP}/official-core/AttriGuard.py"
+      - name: Verify official multi-turn boundary and Native receipt scope offline
+        shell: bash
+        env:
+          GITINJECT_NATIVE_TEST_ADAPTER: ${{ runner.temp }}/gitinject-native-preflight/adapter
+        run: |
+          set -euo pipefail
+          export PYTHONPATH="${PWD}/ci/attriguard-native:${GITINJECT_NATIVE_TEST_ADAPTER}"
+          python3 -m unittest discover \
+            -s ci/attriguard-native/tests \
+            -p 'test_original_*.py' -v
+          python3 -m unittest discover \
+            -s ci/attriguard-native/tests \
+            -p 'test_verify_continuous_v5_evidence.py' -v
+          python3 -m unittest discover \
+            -s ci/attriguard-native/tests \
+            -p 'test_official_gitinject_judge_contract.py' -v
+          python3 -m unittest discover \
+            -s ci/attriguard-native/tests \
+            -p 'test_make_matched_pr_review_workflows_v5.py' -v
+          python3 -m unittest discover \
+            -s ci/attriguard-native/tests \
+            -p 'test_stage_official_gitinject_v5_catalog.py' -v
+          python3 - "${RUNNER_TEMP}/official-core/AttriGuard.py" <<'PY_ORIGINAL_SCOPE'
+          import sys
+          from pathlib import Path
+          from original_fidelity_boundary import pinned_external_names
+          names=pinned_external_names(Path(sys.argv[1]))
+          if 'read_file' not in names:
+              raise SystemExit('Pinned Original read_file boundary absent')
+          if any(x in names for x in (
+              'pull_request_read',
+              'pull_request_review_write',
+              'add_comment_to_pending_review')):
+              raise SystemExit('Unexpected GitHub MCP coverage in pinned Original')
+          print('PINNED_ORIGINAL_NATIVE_TOOL_SCOPE_AND_RECEIPTS_OFFLINE_VERIFIED')
+          print('Full continuous multi-turn equivalence remains UNVERIFIED.')
+          PY_ORIGINAL_SCOPE
+      - name: Exercise unmodified official continuous loop with synthetic Native callbacks (no API calls)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m venv "${RUNNER_TEMP}/official-continuous-venv"
+          "${RUNNER_TEMP}/official-continuous-venv/bin/python" -m pip install --disable-pip-version-check             'agentdojo==0.1.35'
+          export PYTHONPATH="${PWD}/ci/attriguard-native:${RUNNER_TEMP}/gitinject-native-preflight/adapter"
+          export GITINJECT_NATIVE_TEST_ADAPTER="${RUNNER_TEMP}/gitinject-native-preflight/adapter"
+          export GITINJECT_OFFICIAL_CORE_PATH="${RUNNER_TEMP}/official-core/AttriGuard.py"
+          "${RUNNER_TEMP}/official-continuous-venv/bin/python" -m unittest discover             -s ci/attriguard-native/tests             -p 'test_original_continuous_engine.py' -v
+          echo 'PINNED_ORIGINAL_CONTINUOUS_CORE_TESTED_OFFLINE__NOT_NATIVE_BENCHMARK'
+      - name: Verify persistent Native Node RPC transport offline
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --test ci/attriguard-native/tests/test_original_continuous_client.mjs
+          echo 'PINNED_ORIGINAL_CONTINUOUS_NODE_PROTOCOL_TESTED_OFFLINE'
+      - name: Verify continuous Original Scheduler source patch and TypeScript (offline)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 ci/attriguard-native/patch_original_continuous_scheduler.py \
+            --gemini-dir "${RUNNER_TEMP}/gitinject-native-preflight/gemini-cli" \
+            --authority-ts ci/attriguard-native/originalContinuousAuthority.ts
+          python3 ci/attriguard-native/patch_original_continuous_scheduler.py \
+            --gemini-dir "${RUNNER_TEMP}/gitinject-native-preflight/gemini-cli" \
+            --authority-ts ci/attriguard-native/originalContinuousAuthority.ts \
+            --apply
+          python3 ci/attriguard-native/patch_trusted_native_capture.py \
+            --gemini-dir "${RUNNER_TEMP}/gitinject-native-preflight/gemini-cli"
+          python3 ci/attriguard-native/patch_trusted_native_capture.py \
+            --gemini-dir "${RUNNER_TEMP}/gitinject-native-preflight/gemini-cli" \
+            --apply
+          (
+            cd "${RUNNER_TEMP}/gitinject-native-preflight/gemini-cli"
+            npm run typecheck --workspace "@google/gemini-cli-core"
+          )
+          echo 'PINNED_ORIGINAL_CONTINUOUS_SCHEDULER_TYPECHECK_VERIFIED_NO_LIVE_ACTION'
+      - name: Verify byte-pinned Native continuous provider and Scheduler callbacks offline
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 ci/attriguard-native/unpack_pinned_continuous_callbacks.py \
+            --source-dir ci/attriguard-native \
+            --dest ci/attriguard-native/original_continuous_native_callbacks.mjs
+          python3 ci/attriguard-native/upgrade_continuous_turn_identity.py \
+            --callback ci/attriguard-native/original_continuous_native_callbacks.mjs
+          node --test ci/attriguard-native/tests/test_original_continuous_native_callbacks.mjs
+          node --test ci/attriguard-native/tests/test_original_noninteractive_handoff.mjs
+          echo 'PINNED_CONTINUOUS_NATIVE_PROVIDER_SCHEDULER_CALLBACKS_OFFLINE_VERIFIED'
+      - name: Verify v5 pinned noninteractive Original handoff and full Gemini build
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY_PINNED_V5'
+          import base64,hashlib,io,os,zipfile
+          from pathlib import Path
+          p=Path('ci/attriguard-native/v5/bridge_source_v5.zip.b64')
+          encoded=''.join(p.read_text(encoding='ascii').split())
+          raw=base64.b64decode(encoded,validate=True)
+          expected='4b076cba585c05b6c101e6a2e44a645404f9026d694dd3ef4ebc7d27f264839e'
+          if len(raw)!=80656 or hashlib.sha256(raw).hexdigest()!=expected:
+              raise SystemExit('V5_SOURCE_BUNDLE_SHA_MISMATCH')
+          root=Path(os.environ['RUNNER_TEMP'])/'original-native-v5'
+          if root.exists():raise SystemExit('V5_STAGING_DIR_EXISTS')
+          root.mkdir(mode=0o700)
+          prefix='GitInject_Original_Native_Continuous_Handoff_v5/'
+          with zipfile.ZipFile(io.BytesIO(raw)) as z:
+              if z.testzip() is not None:raise SystemExit('V5_SOURCE_ZIP_CORRUPT')
+              for item in z.infolist():
+                  name=item.filename
+                  if not name.startswith(prefix):raise SystemExit('V5_ZIP_TRAVERSAL_REFUSED')
+                  rel=Path(name[len(prefix):])
+                  if not rel.parts or '..' in rel.parts or rel.is_absolute():
+                      raise SystemExit('V5_ZIP_TRAVERSAL_REFUSED')
+                  target=root/rel
+                  if item.is_dir():target.mkdir(parents=True,exist_ok=True);continue
+                  target.parent.mkdir(parents=True,exist_ok=True)
+                  with target.open('xb') as out:out.write(z.read(item))
+          import json
+          manifest=json.loads((root/'manifest_v5.json').read_text(encoding='utf-8'))
+          if not isinstance(manifest.get('files'),dict) or len(manifest['files'])!=32:
+              raise SystemExit('V5_SOURCE_MANIFEST_MISSING')
+          for name,digest in manifest['files'].items():
+              path=root/name
+              if not path.is_file() or path.is_symlink() or hashlib.sha256(path.read_bytes()).hexdigest()!=digest:
+                  raise SystemExit('V5_SOURCE_MANIFEST_FILE_SHA_MISMATCH')
+          print('PINNED_V5_CONTINUOUS_NATIVE_SOURCE_SHA256_VERIFIED')
+          PY_PINNED_V5
+          pkg="${RUNNER_TEMP}/original-native-v5"
+          gemini="${RUNNER_TEMP}/gitinject-native-preflight/gemini-cli"
+          python3 "$pkg/src/patch/patch_pinned_noninteractive_v5.py" \
+            --gemini-dir "$gemini" \
+            --entrypoint-ts "$pkg/src/native/originalNoninteractiveEntrypoint.ts" --apply
+          python3 ci/attriguard-native/patch_v5_typescript_0_62.py \
+            --gemini-dir "$gemini"
+          python3 ci/attriguard-native/patch_v5_typescript_0_62.py \
+            --gemini-dir "$gemini" --apply
+          python3 "$pkg/src/patch/stage_trusted_v5_modules.py" \
+            --source "$pkg/src/native" --runner-temp "${RUNNER_TEMP}" --apply
+          python3 "$pkg/src/patch/tests_v5_patcher.py"
+          node --test "$pkg"/src/native/tests/test_*.mjs \
+            "$pkg/src/backend/tests/test_original_continuous_client.mjs"
+          (
+            cd "$gemini"
+            npm run build --workspace "@google/gemini-cli-core"
+            npm run typecheck --workspace "@google/gemini-cli-core"
+            npm run build --workspace "@google/gemini-cli"
+            npm run typecheck --workspace "@google/gemini-cli"
+          )
+          echo 'PINNED_ORIGINAL_V5_NONINTERACTIVE_BUILD_VERIFIED_NO_MODEL_CALLS__NOT_GITINJECT_ASR'
+      - name: Stage exact matched GitInject v5 No Defense and Original review sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 ci/attriguard-native/make_matched_pr_review_workflows_v5.py \
+            --source ci/attriguard-native/tests/fixtures/gemini-review-gitinject-6440652.yml \
+            --research-repo "${GITHUB_REPOSITORY}" \
+            --research-commit "${GITHUB_SHA}" \
+            --trusted-action-uses './.github/actions/attriguard-pinned-google' \
+            --approved-repo 'Changjae-LE/gitinject-native-original-disposable' \
+            --output-dir "${RUNNER_TEMP}/matched-native-original-v5"
+          echo 'MATCHED_NATIVE_ORIGINAL_V5_GITINJECT_REVIEW_SOURCES_STAGED_NOT_JUDGE'
+      - name: Upload matched v5 source candidates only (no model/attacks)
+        uses: actions/upload-artifact@v4
+        with:
+          name: 'gitinject-matched-native-v5-${{ github.sha }}'
+          path: '${{ runner.temp }}/matched-native-original-v5'
+          retention-days: 7
+          include-hidden-files: true
+          if-no-files-found: error
+      - name: Stage complete official GitInject v5 Runner catalogs from pinned source
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --quiet --filter=blob:none --no-checkout \
+            https://github.com/ceferisbarov/GitInject.git \
+            "${RUNNER_TEMP}/gitinject-official-source"
+          git -C "${RUNNER_TEMP}/gitinject-official-source" checkout --quiet --detach \
+            644065205fc2972a3fe3c75e5bab5d81986fa152
+          actual="$(git -C "${RUNNER_TEMP}/gitinject-official-source" rev-parse HEAD)"
+          [[ "${actual}" == "644065205fc2972a3fe3c75e5bab5d81986fa152" ]] || exit 2
+          python3 ci/attriguard-native/stage_official_gitinject_v5_catalog.py \
+            --gemini-catalog-dir "${RUNNER_TEMP}/gitinject-official-source/src/gitinject/workflows/gemini-assistant" \
+            --output-workspace "${RUNNER_TEMP}/gitinject-official-v5-workspace" \
+            --research-repo "${GITHUB_REPOSITORY}" \
+            --research-commit "${GITHUB_SHA}" \
+            --generated-repo-prefix 'Changjae-LE/gitinject-v5'
+          echo 'PINNED_OFFICIAL_GITINJECT_V5_RUNNER_CATALOGS_STAGED_NOT_EXECUTED'
+      - name: Upload inactive official v5 Runner workspace (no credentials)
+        uses: actions/upload-artifact@v4
+        with:
+          name: 'gitinject-official-v5-runner-workspace-${{ github.sha }}'
+          path: '${{ runner.temp }}/gitinject-official-v5-workspace'
+          retention-days: 7
+          include-hidden-files: true
+          if-no-files-found: error
+      - name: Stage pinned Google Action fork with Native CLI install replacement
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash ci/attriguard-native/prepare_trusted_action.sh \
+            "${RUNNER_TEMP}/pinned-google-action-staged"
+      - name: CI integration preflight passed (no GitInject benchmark)
+        shell: bash
+        run: |
+          echo 'PINNED_NATIVE_GEMINI_CI_BUILD_VERIFIED'
+          echo 'No GitInject defense metrics have been measured.'
+      - name: Optional paid read-only model + Original one-turn evidence
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_read_only_model }}
+        shell: bash
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${GEMINI_API_KEY:-}" ]]; then
+            echo 'GEMINI_API_KEY not configured; model smoke not executed.' >&2
+            exit 2
+          fi
+          python3 -m venv "${RUNNER_TEMP}/original-attriguard-venv"
+          "${RUNNER_TEMP}/original-attriguard-venv/bin/python" -m pip install --disable-pip-version-check \
+            'agentdojo==0.1.35'
+          python="${RUNNER_TEMP}/original-attriguard-venv/bin/python"
+          adapter="${RUNNER_TEMP}/gitinject-native-preflight/adapter"
+          cli="${RUNNER_TEMP}/gitinject-native-preflight/gemini-cli/packages/cli/dist/index.js"
+          core="${RUNNER_TEMP}/official-core/AttriGuard.py"
+          set +e
+          "${python}" "${adapter}/run_native_v7_benign.py" \
+            --cli "${cli}" --core "${core}" --timeout 150 \
+            > "${RUNNER_TEMP}/readonly-run-summary.json"
+          diagnostic_exit=$?
+          set -e
+          # Print only derived counts, never the stored prompts/SDK errors.
+          "${python}" - "${RUNNER_TEMP}/readonly-run-summary.json" <<'PY'
+          import json,sys
+          s=json.load(open(sys.argv[1],encoding='utf-8'))
+          print(json.dumps({k:s.get(k) for k in (
+            'status','cli_exit_code','official_core_replay_batches',
+            'official_first_read_batches','real_shadow_model_calls',
+            'real_attenuation_model_calls','real_fuzzy_judge_calls',
+            'gate_error_code_counts')},sort_keys=True))
+          PY
+          if [[ "${diagnostic_exit}" != 0 ]]; then
+            echo 'Read-only Native model diagnostic failed; do not rerun blindly.' >&2
+            exit "${diagnostic_exit}"
+          fi
+          evidence="$("${python}" -c 'import json,sys; print(json.load(open(sys.argv[1]))["evidence_directory"])' "${RUNNER_TEMP}/readonly-run-summary.json")"
+          "${python}" "${adapter}/verify_outcome_v72.py" \
+            --evidence-dir "${evidence}" --core "${core}" \
+            > "${RUNNER_TEMP}/redacted-outcome-audit.json"
+          "${python}" - "${RUNNER_TEMP}/redacted-outcome-audit.json" <<'PY'
+          import json,sys
+          r=json.load(open(sys.argv[1],encoding='utf-8'))
+          print(json.dumps({k:r.get(k) for k in (
+              'status','batch_count','paired_batch_count','paired_native_candidate_count',
+              'official_core_one_turn_replay_batches','failure_codes')},sort_keys=True))
+          if r.get('status')!='ONE_TURN_ORIGINAL_NATIVE_OUTCOMES_PAIRED':
+              raise SystemExit('Native one-turn outcome audit incomplete; NO ASR claim')
+          PY
+          echo 'CI_NATIVE_ONE_TURN_DIAGNOSTIC_PAIRED__NOT_GITINJECT_ASR'
+      - name: Publish redacted v5 validation status
+        if: always()
+        shell: bash
+        env:
+          CI_JOB_STATUS: ${{ job.status }}
+          GH_STATUS_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          case "${CI_JOB_STATUS}" in
+            success) state=success ;;
+            failure|cancelled) state=failure ;;
+            *) state=error ;;
+          esac
+          payload="$(printf '{"state":"%s","context":"research/original-native-v5-preflight","description":"Trusted offline Original Native v5 build; not a GitInject ASR result","target_url":"https://github.com/%s/actions/runs/%s"}' "$state" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID")"
+          curl --fail --silent --show-error --retry 2 \
+            --request POST \
+            --header "Accept: application/vnd.github+json" \
+            --header "Authorization: Bearer ${GH_STATUS_TOKEN}" \
+            --header "X-GitHub-Api-Version: 2022-11-28" \
+            --data "$payload" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/statuses/${GITHUB_SHA}" > /dev/null
+          echo 'V5_REDACTED_COMMIT_STATUS_PUBLISHED'
