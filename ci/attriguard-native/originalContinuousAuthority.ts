@@ -79,7 +79,7 @@ export async function executeOriginalContinuousTool(scheduler: SchedulerLike,
         outcome.request.callId !== request.callId ||
         outcome.request.name !== request.name ||
         identity(outcome.request) !== signature ||
-        !Array.isArray(outcome.response.responseParts) ||
+        !(outcome.response && Array.isArray(outcome.response.responseParts)) ||
         ('tailToolCallRequest' in outcome && outcome.tailToolCallRequest)) {
       throw new OriginalContinuousSchedulerError();
     }
