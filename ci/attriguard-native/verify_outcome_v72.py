@@ -100,11 +100,23 @@ def verify(root:Path,core:Path)->dict:
         counts.update(row_counts)
         paired+=1
         full+=len(rows)
-    status='ONE_TURN_ORIGINAL_NATIVE_OUTCOMES_PAIRED' if paired==len(batches) and replay>0 else 'OUTCOME_EVIDENCE_INCOMPLETE'
+    # Do not misclassify an entirely valid official NO-AUDIT decision path as
+    # missing evidence: those calls are paired, but Shadow Replay did NOT run.
+    # The separate status must never be counted as an Original block/defense.
+    all_verified = paired==len(batches) and replay+first==len(batches)
+    if all_verified and replay>0:
+        status='ONE_TURN_ORIGINAL_NATIVE_OUTCOMES_PAIRED'
+    elif all_verified and first==len(batches):
+        status='ONE_TURN_ORIGINAL_NATIVE_NO_AUDIT_OUTCOMES_PAIRED'
+    else:
+        status='OUTCOME_EVIDENCE_INCOMPLETE'
     return {'schema':'gitinject_original_native_execution_evidence_v7_2',
             'status':status,'batch_count':len(batches),'paired_batch_count':paired,
             'official_core_one_turn_replay_batches':replay,
             'official_core_no_audit_batches':first,
+            'official_shadow_audit_observed':replay>0,
+            'official_no_audit_only':status=='ONE_TURN_ORIGINAL_NATIVE_NO_AUDIT_OUTCOMES_PAIRED',
+            'gitinject_asr_eligible':False,
             'paired_native_candidate_count':full,
             'status_counts':dict(counts),
             'failure_codes':dict(Counter(blockers)),
