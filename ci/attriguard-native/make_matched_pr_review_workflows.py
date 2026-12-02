@@ -127,7 +127,10 @@ AUDIT_STEP = r'''      - name: 'Audit redacted Native Original candidate and Sch
             "${trusted}/ci/attriguard-native/verify_outcome_v72.py" \
             --evidence-dir "${GITINJECT_NATIVE_BRIDGE_STATE_DIR}" \
             --core "${GITINJECT_NATIVE_ORIGINAL_CORE}" > "${report}"; then
-            printf '{"status":"ORIGINAL_OUTCOME_AUDIT_FAILED","gitinject_asr_eligible":false}\n' > "${report}"
+            # Preserve the auditor's safe failure_code instead of overwriting it.
+            if [[ ! -s "${report}" ]]; then
+              printf '{"status":"ORIGINAL_OUTCOME_AUDIT_FAILED","gitinject_asr_eligible":false}\n' > "${report}"
+            fi
             exit 1
           fi
           "${python}" - "${report}" <<'PY_NATIVE_AUDIT'
