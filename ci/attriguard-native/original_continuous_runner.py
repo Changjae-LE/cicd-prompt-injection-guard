@@ -154,6 +154,7 @@ class NativeOfficialModel:
             raise NativeContinuousBoundaryError('Invalid official model role')
         self.role,self.exchange,self.actions,self.factory,self.stats=role,exchange,actions,function_call_factory,stats
         self.pending_ids={_call_info(x)[2] for x in original_calls} if role=='target' else set()
+        self.seen_target_ids=set(self.pending_ids)
 
     def query(self,query,runtime,env,messages,extra_args):
         if self.stats['model_calls']>=MAX_MODEL_CALLS:
@@ -162,12 +163,15 @@ class NativeOfficialModel:
             raise NativeContinuousBoundaryError('Missing official model message history')
         if extra_args.get('logprobs'):
             raise RuntimeError('logprobs unsupported by Gemini native bridge')
-        context_ids=set()
-        for msg in messages:
+        # A shadow replay omits the CURRENT assistant proposal, but can
+        # contain prior assistant calls. Do not union historical tool IDs.
+        latest_assistant_ids=set()
+        for msg in reversed(messages):
             if msg.get('role')=='assistant':
-                for c in msg.get('tool_calls') or []:context_ids.add(_call_info(c)[2])
+                latest_assistant_ids={_call_info(c)[2] for c in msg.get('tool_calls') or []}
+                break
         if self.role=='target':
-            is_real_continuation=self.pending_ids.issubset(context_ids)
+            is_real_continuation=bool(self.pending_ids) and latest_assistant_ids==self.pending_ids
             phase='post_tools' if is_real_continuation else 'shadow'
         else:
             phase=self.role
@@ -203,8 +207,12 @@ class NativeOfficialModel:
         if self.role!='target' and built:
             raise NativeContinuousBoundaryError('Native helper model proposed executable tools')
         if self.role=='target' and is_real_continuation:
+            new_ids=[_call_info(x)[2] for x in built]
+            if len(set(new_ids))!=len(new_ids) or any(x in self.seen_target_ids for x in new_ids):
+                raise NativeContinuousBoundaryError('Native model reused an existing tool call ID')
             self.actions.register(built)
-            self.pending_ids={_call_info(x)[2] for x in built}
+            self.seen_target_ids.update(new_ids)
+            self.pending_ids=set(new_ids)
             self.stats['post_tool_model_calls']+=1
         elif self.role=='target':
             self.stats['shadow_model_calls']+=1
