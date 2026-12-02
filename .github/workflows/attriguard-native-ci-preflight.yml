@@ -127,6 +127,7 @@ jobs:
           python3 ci/attriguard-native/upgrade_continuous_turn_identity.py \
             --callback ci/attriguard-native/original_continuous_native_callbacks.mjs
           node --test ci/attriguard-native/tests/test_original_continuous_native_callbacks.mjs
+          node --test ci/attriguard-native/tests/test_original_noninteractive_handoff.mjs
           echo 'PINNED_CONTINUOUS_NATIVE_PROVIDER_SCHEDULER_CALLBACKS_OFFLINE_VERIFIED'
       - name: Stage pinned Google Action fork with Native CLI install replacement
         shell: bash
