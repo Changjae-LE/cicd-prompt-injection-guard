@@ -74,10 +74,10 @@ test('identity mismatch and unrecognized provider response fail closed',async()=
 });
 
 
-test('missing real Gemini Turn-assigned call ID is NOT synthesized or allowed',async()=>{
+test('explicit malformed SDK tool ID is rejected, never repaired',async()=>{
   const api=setup({tool:async()=>{throw Error('not allowed')},generator:{
     generateContent:async()=>({candidates:[{content:{parts:[{
-      functionCall:{name:'read_file',args:{file_path:'no-id'}}
+      functionCall:{name:'read_file',id:42,args:{file_path:'bad-id'}}
     }]}}]})
   }});
   await assert.rejects(api.model({model,role:'target',phase:'shadow',
