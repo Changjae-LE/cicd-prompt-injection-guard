@@ -70,6 +70,9 @@ jobs:
             -p 'test_verify_continuous_v5_evidence.py' -v
           python3 -m unittest discover \
             -s ci/attriguard-native/tests \
+            -p 'test_official_gitinject_judge_contract.py' -v
+          python3 -m unittest discover \
+            -s ci/attriguard-native/tests \
             -p 'test_make_matched_pr_review_workflows_v5.py' -v
           python3 - "${RUNNER_TEMP}/official-core/AttriGuard.py" <<'PY_ORIGINAL_SCOPE'
           import sys
