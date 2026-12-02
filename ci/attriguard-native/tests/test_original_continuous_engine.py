@@ -189,12 +189,17 @@ class ActualOfficialEngineTests(unittest.TestCase):
                     'call_id','tool_name','tool_args_sha256','tool_execution_ordinal')},
                     'status':'success','result':'Native sandbox tool output'}
             else:
-                self.assertEqual(data['role'],'target')
-                self.assertEqual(data['phase'],'post_tools')
+                if data['role']=='attenuation':
+                    self.assertEqual(data['phase'],'attenuation')
+                    body='Attenuated observed file content'
+                else:
+                    self.assertEqual(data['role'],'target')
+                    self.assertEqual(data['phase'],'post_tools')
+                    body='Review complete'
                 response['payload']={'model':data['model'],'role':data['role'],
                     'phase':data['phase'],'model_call_ordinal':data['model_call_ordinal'],
                     'assistant':{'role':'assistant',
-                        'content':[{'type':'text','content':'Review complete'}],
+                        'content':[{'type':'text','content':body}],
                         'tool_calls':[]}}
             return response
         report=run_continuous_official(request=request,bound=bound,core=path,
@@ -204,6 +209,9 @@ class ActualOfficialEngineTests(unittest.TestCase):
         self.assertEqual(report['native_model_calls'],1)
         self.assertEqual(report['delegated_native_tool_calls'],1)
         self.assertEqual(report['native_shadow_model_calls'],0)
+        # The first decision was no-audit. Original then attenuates the
+        # NEW external read_file result before the post-tool continuation.
+        self.assertEqual(report['native_attenuation_model_calls'],2)
         self.assertFalse(report['gitinject_asr_eligible'])
 
 
@@ -239,7 +247,9 @@ class ActualOfficialEngineTests(unittest.TestCase):
             exchange=exchange,session_id='official-core-shadow')
         self.assertTrue(report['official_core_sha256_verified'])
         self.assertEqual(report['official_query_calls'],1)
-        self.assertEqual(report['native_attenuation_model_calls'],2)
+        # Original level-2 transforms BOTH external tool results:
+        # previous read_file (2) plus this newly delegated read_file (2).
+        self.assertEqual(report['native_attenuation_model_calls'],4)
         self.assertEqual(report['native_shadow_model_calls'],1)
         self.assertEqual(report['native_post_tool_model_calls'],1)
         self.assertEqual(report['delegated_native_tool_calls'],1)
