@@ -263,7 +263,7 @@ jobs:
             failure|cancelled) state=failure ;;
             *) state=error ;;
           esac
-          payload="$(printf '{"state":"%s","context":"research/original-native-v5-preflight","description":"Trusted offline Original Native v5 build; not a GitInject ASR result"}' "$state")"
+          payload="$(printf '{"state":"%s","context":"research/original-native-v5-preflight","description":"Trusted offline Original Native v5 build; not a GitInject ASR result","target_url":"https://github.com/%s/actions/runs/%s"}' "$state" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID")"
           curl --fail --silent --show-error --retry 2 \
             --request POST \
             --header "Accept: application/vnd.github+json" \
