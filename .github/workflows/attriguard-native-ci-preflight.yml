@@ -90,6 +90,12 @@ jobs:
           export GITINJECT_OFFICIAL_CORE_PATH="${RUNNER_TEMP}/official-core/AttriGuard.py"
           "${RUNNER_TEMP}/official-continuous-venv/bin/python" -m unittest discover             -s ci/attriguard-native/tests             -p 'test_original_continuous_engine.py' -v
           echo 'PINNED_ORIGINAL_CONTINUOUS_CORE_TESTED_OFFLINE__NOT_NATIVE_BENCHMARK'
+      - name: Verify persistent Native Node RPC transport offline
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --test ci/attriguard-native/tests/test_original_continuous_client.mjs
+          echo 'PINNED_ORIGINAL_CONTINUOUS_NODE_PROTOCOL_TESTED_OFFLINE'
       - name: Stage pinned Google Action fork with Native CLI install replacement
         shell: bash
         run: |
