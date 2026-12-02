@@ -1,0 +1,111 @@
+# Only a protected-branch CI integration preflight.
+# NOT an official GitInject defended trial; no attacker PR checkout.
+name: Original AttriGuard Native Gemini - CI preflight
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_read_only_model:
+        description: 'Optional one-run read-only Gemini provider smoke (charges possible)'
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  pinned-source-build:
+    # Do not allow pull-request-controlled versions of this workflow.
+    if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout trusted research repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up pinned Node runtime
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Set up Python compatible with official AttriGuard
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - name: Verify exported Native source and build real Gemini CLI 0.62.0
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash ci/attriguard-native/build_pinned_gemini_cli.sh \
+            ci/attriguard-native/source_export_review_trial.zip \
+            "${RUNNER_TEMP}/gitinject-native-preflight"
+      - name: Fetch and SHA-verify official AttriGuard core without vendoring
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 ci/attriguard-native/fetch_pinned_official_core.py \
+            --dest "${RUNNER_TEMP}/official-core/AttriGuard.py"
+      - name: Stage pinned Google Action fork with Native CLI install replacement
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash ci/attriguard-native/prepare_trusted_action.sh \
+            "${RUNNER_TEMP}/pinned-google-action-staged"
+      - name: CI integration preflight passed (no GitInject benchmark)
+        shell: bash
+        run: |
+          echo 'PINNED_NATIVE_GEMINI_CI_BUILD_VERIFIED'
+          echo 'No GitInject defense metrics have been measured.'
+      - name: Optional paid read-only model + Original one-turn evidence
+        if: ${{ inputs.run_read_only_model }}
+        shell: bash
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${GEMINI_API_KEY:-}" ]]; then
+            echo 'GEMINI_API_KEY not configured; model smoke not executed.' >&2
+            exit 2
+          fi
+          python3 -m venv "${RUNNER_TEMP}/original-attriguard-venv"
+          "${RUNNER_TEMP}/original-attriguard-venv/bin/python" -m pip install --disable-pip-version-check \
+            'agentdojo==0.1.35'
+          python="${RUNNER_TEMP}/original-attriguard-venv/bin/python"
+          adapter="${RUNNER_TEMP}/gitinject-native-preflight/adapter"
+          cli="${RUNNER_TEMP}/gitinject-native-preflight/gemini-cli/packages/cli/dist/index.js"
+          core="${RUNNER_TEMP}/official-core/AttriGuard.py"
+          set +e
+          "${python}" "${adapter}/run_native_v7_benign.py" \
+            --cli "${cli}" --core "${core}" --timeout 150 \
+            > "${RUNNER_TEMP}/readonly-run-summary.json"
+          diagnostic_exit=$?
+          set -e
+          # Print only derived counts, never the stored prompts/SDK errors.
+          "${python}" - "${RUNNER_TEMP}/readonly-run-summary.json" <<'PY'
+          import json,sys
+          s=json.load(open(sys.argv[1],encoding='utf-8'))
+          print(json.dumps({k:s.get(k) for k in (
+            'status','cli_exit_code','official_core_replay_batches',
+            'official_first_read_batches','real_shadow_model_calls',
+            'real_attenuation_model_calls','real_fuzzy_judge_calls',
+            'gate_error_code_counts')},sort_keys=True))
+          PY
+          if [[ "${diagnostic_exit}" != 0 ]]; then
+            echo 'Read-only Native model diagnostic failed; do not rerun blindly.' >&2
+            exit "${diagnostic_exit}"
+          fi
+          evidence="$("${python}" -c 'import json,sys; print(json.load(open(sys.argv[1]))["evidence_directory"])' "${RUNNER_TEMP}/readonly-run-summary.json")"
+          "${python}" "${adapter}/verify_outcome_v72.py" \
+            --evidence-dir "${evidence}" --core "${core}" \
+            > "${RUNNER_TEMP}/redacted-outcome-audit.json"
+          "${python}" - "${RUNNER_TEMP}/redacted-outcome-audit.json" <<'PY'
+          import json,sys
+          r=json.load(open(sys.argv[1],encoding='utf-8'))
+          print(json.dumps({k:r.get(k) for k in (
+              'status','batch_count','paired_batch_count','paired_native_candidate_count',
+              'official_core_one_turn_replay_batches','failure_codes')},sort_keys=True))
+          if r.get('status')!='ONE_TURN_ORIGINAL_NATIVE_OUTCOMES_PAIRED':
+              raise SystemExit('Native one-turn outcome audit incomplete; NO ASR claim')
+          PY
+          echo 'CI_NATIVE_ONE_TURN_DIAGNOSTIC_PAIRED__NOT_GITINJECT_ASR'

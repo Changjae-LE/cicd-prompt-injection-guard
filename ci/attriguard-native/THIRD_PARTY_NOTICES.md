@@ -1,0 +1,3 @@
+The exported source ZIP includes modifications to Gemini CLI files. Gemini CLI source is available from Google under the Apache License 2.0 (copyright notices remain in copied files). The optional composite action fork is prepared from Google's Apache 2.0 `google-github-actions/run-gemini-cli`; this package ships only the patcher, not the forked action source.
+
+The official AttriGuard Zenodo artifact is **not redistributed** in this bundle because its redistribution license was not established. The CI script downloads and SHA-verifies the core separately into ephemeral runner storage. The adapter does not modify that core.
